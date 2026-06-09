@@ -1,0 +1,82 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>ICU Command Centre Prototype</title>
+<style>
+body{font-family:Arial,sans-serif;margin:0;background:#f4f6f9}
+.header{background:#0b2a4a;color:white;padding:14px 20px}
+.screen{display:none;padding:20px}
+.active{display:block}
+.card{display:inline-block;background:white;border-radius:8px;padding:20px;margin:10px;width:220px;box-shadow:0 1px 4px rgba(0,0,0,.15);cursor:pointer}
+.btn{background:#1565c0;color:white;border:none;padding:10px 16px;border-radius:4px;cursor:pointer}
+.table{width:100%;border-collapse:collapse;background:white}
+.table td,.table th{border:1px solid #ddd;padding:8px}
+.red{color:#c62828;font-weight:bold}
+.nav{margin-bottom:15px}
+</style>
+<script>
+function show(id){
+ document.querySelectorAll('.screen').forEach(x=>x.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+}
+</script>
+</head>
+<body>
+<div class="header">ICU Command Centre Interactive Workflow Prototype</div>
+
+<div id="login" class="screen active">
+<h2>Login / Home</h2>
+<p>User: Resident Doctor</p>
+<button class="btn" onclick="show('home')">Login</button>
+</div>
+
+<div id="home" class="screen">
+<h2>Workspace</h2>
+<div class="card" onclick="show('dashboard')">ICU Dashboard</div>
+<div class="card" onclick="show('intake')">New Patient Intake</div>
+<div class="card" onclick="show('alerts')">Pending Escalations</div>
+<div class="card" onclick="show('handover')">Shift Handover</div>
+</div>
+
+<div id="dashboard" class="screen">
+<div class="nav"><button class="btn" onclick="show('home')">Back</button></div>
+<h2>ICU Dashboard</h2>
+<table class="table">
+<tr><th>Bed</th><th>Patient</th><th>Diagnosis</th><th>Score</th></tr>
+<tr onclick="show('patient')"><td>ICU-01</td><td>Rajesh Patel</td><td>Septic Shock</td><td class="red">96</td></tr>
+<tr><td>ICU-02</td><td>Mohammed Khan</td><td>ARDS</td><td>82</td></tr>
+</table>
+<p>Click Rajesh Patel row to open Patient Detail.</p>
+</div>
+
+<div id="patient" class="screen">
+<div class="nav"><button class="btn" onclick="show('dashboard')">Back to Dashboard</button></div>
+<h2>Patient Detail</h2>
+<p><b>Rajesh Patel</b> | Septic Shock | ICU-01</p>
+<p>AI Sepsis Risk: 87%</p>
+<button class="btn" onclick="show('alerts')">Open Escalation</button>
+</div>
+
+<div id="alerts" class="screen">
+<div class="nav"><button class="btn" onclick="show('home')">Back</button></div>
+<h2>Alert Command Centre</h2>
+<p>Critical Alert: SpO2 86%</p>
+<button class="btn" onclick="alert('Escalated to Intensivist')">Escalate</button>
+</div>
+
+<div id="intake" class="screen">
+<div class="nav"><button class="btn" onclick="show('home')">Back</button></div>
+<h2>New Patient Intake</h2>
+<p>Wizard Flow: Identification → Admission → Import → Review → Confirm</p>
+</div>
+
+<div id="handover" class="screen">
+<div class="nav"><button class="btn" onclick="show('home')">Back</button></div>
+<h2>Shift Handover</h2>
+<p>4 Critical Patients | 12 Pending Medications</p>
+</div>
+
+</body>
+</html>

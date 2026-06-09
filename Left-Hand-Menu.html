@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nursing ICU Sidebar</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Inter, Arial, sans-serif;
+    background: #f8fafc;
+}
+
+.sidebar {
+    width: 280px;
+    height: 100vh;
+    background: #fff;
+    border-right: 1px solid #e2e8f0;
+    padding: 16px;
+    overflow-y: auto;
+}
+
+.logo {
+    font-size: 20px;
+    font-weight: 700;
+    color: #1e293b;
+    padding: 12px;
+    margin-bottom: 20px;
+}
+
+.menu-item,
+.accordion-header {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 16px;
+    border-radius: 12px;
+    cursor: pointer;
+    color: #334155;
+    font-size: 15px;
+    font-weight: 500;
+    transition: all 0.2s ease;
+}
+
+.menu-item:hover,
+.accordion-header:hover {
+    background: #f1f5f9;
+}
+
+.menu-item.active {
+    background: #eff6ff;
+    color: #2563eb;
+}
+
+.menu-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.accordion {
+    margin-bottom: 4px;
+}
+
+.chevron {
+    transition: transform 0.3s ease;
+    font-size: 12px;
+}
+
+.accordion.active .chevron {
+    transform: rotate(180deg);
+}
+
+.submenu {
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.3s ease;
+    margin-left: 18px;
+    border-left: 2px solid #e2e8f0;
+}
+
+.accordion.active .submenu {
+    max-height: 300px;
+}
+
+.submenu a {
+    display: block;
+    padding: 10px 16px;
+    margin: 4px 0;
+    text-decoration: none;
+    color: #64748b;
+    border-radius: 8px;
+    transition: all 0.2s ease;
+}
+
+.submenu a:hover {
+    background: #f8fafc;
+    color: #2563eb;
+}
+
+.section-divider {
+    margin: 20px 0;
+    border-top: 1px solid #e2e8f0;
+}
+</style>
+</head>
+
+<body>
+
+<aside class="sidebar">
+
+    <div class="logo">🏥 Nursing ICU</div>
+
+    <div class="menu-item active">
+        <div class="menu-left">
+            <span>🏠</span>
+            <span>Dashboard</span>
+        </div>
+    </div>
+
+    <div class="accordion">
+        <div class="accordion-header">
+            <div class="menu-left">
+                <span>👥</span>
+                <span>Patients</span>
+            </div>
+            <span class="chevron">▼</span>
+        </div>
+
+        <div class="submenu">
+            <a href="#">Patient List</a>
+            <a href="#">Admissions</a>
+            <a href="#">Transfers</a>
+        </div>
+    </div>
+
+    <div class="accordion">
+        <div class="accordion-header">
+            <div class="menu-left">
+                <span>❤️</span>
+                <span>Care</span>
+            </div>
+            <span class="chevron">▼</span>
+        </div>
+
+        <div class="submenu">
+            <a href="#">Vitals</a>
+            <a href="#">Assessments</a>
+            <a href="#">Devices</a>
+            <a href="#">Intake & Output</a>
+            <a href="#">Care Plans</a>
+        </div>
+    </div>
+
+    <div class="accordion">
+        <div class="accordion-header">
+            <div class="menu-left">
+                <span>💊</span>
+                <span>Medications</span>
+            </div>
+            <span class="chevron">▼</span>
+        </div>
+
+        <div class="submenu">
+            <a href="#">MAR</a>
+            <a href="#">Orders</a>
+            <a href="#">IV Fluids</a>
+        </div>
+    </div>
+
+    <div class="accordion">
+        <div class="accordion-header">
+            <div class="menu-left">
+                <span>📝</span>
+                <span>Documentation</span>
+            </div>
+            <span class="chevron">▼</span>
+        </div>
+
+        <div class="submenu">
+            <a href="#">Notes</a>
+            <a href="#">Handover</a>
+            <a href="#">Procedures</a>
+        </div>
+    </div>
+
+    <div class="accordion">
+        <div class="accordion-header">
+            <div class="menu-left">
+                <span>📊</span>
+                <span>Results</span>
+            </div>
+            <span class="chevron">▼</span>
+        </div>
+
+        <div class="submenu">
+            <a href="#">Labs</a>
+            <a href="#">Imaging</a>
+            <a href="#">Trends</a>
+        </div>
+    </div>
+
+    <div class="section-divider"></div>
+
+    <div class="accordion">
+        <div class="accordion-header">
+            <div class="menu-left">
+                <span>⚙️</span>
+                <span>More</span>
+            </div>
+            <span class="chevron">▼</span>
+        </div>
+
+        <div class="submenu">
+            <a href="#">Reports</a>
+            <a href="#">Inventory</a>
+            <a href="#">Settings</a>
+        </div>
+    </div>
+
+</aside>
+
+<script>
+const accordions = document.querySelectorAll('.accordion');
+
+accordions.forEach(accordion => {
+    accordion.querySelector('.accordion-header')
+        .addEventListener('click', () => {
+
+            accordions.forEach(item => {
+                if (item !== accordion) {
+                    item.classList.remove('active');
+                }
+            });
+
+            accordion.classList.toggle('active');
+        });
+});
+</script>
+
+</body>
+</html>

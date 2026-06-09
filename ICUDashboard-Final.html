@@ -1,0 +1,447 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ICU Command Centre - Master Build v5.5</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono&family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f1f5f9; color: #1e293b; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        .ai-panel { background: #1e1b4b; }
+        .crit-stable { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+        .crit-serious-stable { background: #fef3c7; color: #92400e; border: 1px solid #fde68a; }
+        .crit-serious { background: #ffedd5; color: #9a3412; border: 1px solid #fed7aa; }
+        .crit-critical { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+        .tab-active { color: #2563eb; border-bottom: 3px solid #2563eb; font-weight: 800; }
+        .import-card:hover { border-color: #3b82f6; background: #eff6ff; transform: translateY(-2px); transition: all 0.2s; }
+    </style>
+</head>
+<body>
+    <div id="app" class="flex h-screen overflow-hidden">
+        
+        <!-- SIDEBAR -->
+        <aside v-if="session" class="w-72 bg-[#0f172a] text-white flex flex-col shrink-0">
+            <div class="p-8 border-b border-slate-800 flex items-center gap-3">
+                <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center font-black">ICU</div>
+                <span class="font-bold text-sm tracking-tight">COMMAND CENTRE<br><span class="text-[10px] text-slate-500 font-normal uppercase tracking-widest">Master Build v5.5</span></span>
+            </div>
+            
+            <div class="p-6 bg-slate-900/40 border-b border-slate-800">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-slate-700 flex items-center justify-center text-xl border border-slate-600">
+                        {{ roles[session.role].icon }}
+                    </div>
+                    <div>
+                        <p class="text-xs font-bold">{{ session.name }}</p>
+                        <p class="text-[9px] text-blue-400 font-black uppercase tracking-widest">{{ session.role }}</p>
+                    </div>
+                </div>
+            </div>
+
+            <nav class="flex-1 px-4 py-6 space-y-1">
+                <button @click="currentScreen = 'dashboard'" :class="currentScreen === 'dashboard' ? 'bg-blue-600 shadow-lg' : 'hover:bg-slate-800'" class="w-full text-left p-3 rounded-xl transition text-sm flex items-center gap-3">📊 Ward Dashboard</button>
+                <button @click="currentScreen = 'alerts'" :class="currentScreen === 'alerts' ? 'bg-blue-600 shadow-lg' : 'hover:bg-slate-800'" class="w-full text-left p-3 rounded-xl transition text-sm flex items-center gap-3">🔔 Alert Command Centre</button>
+                <button v-if="session.role !== 'Intensivist'" @click="startIntake" :class="currentScreen === 'intake' ? 'bg-blue-600 shadow-lg' : 'hover:bg-slate-800'" class="w-full text-left p-3 rounded-xl transition text-sm flex items-center gap-3">➕ New Patient Intake</button>
+                <button @click="currentScreen = 'handover'" :class="currentScreen === 'handover' ? 'bg-blue-600 shadow-lg' : 'hover:bg-slate-800'" class="w-full text-left p-3 rounded-xl transition text-sm flex items-center gap-3">📋 Shift Handover</button>
+            </nav>
+
+            <button @click="logout" class="p-8 text-[10px] text-slate-500 hover:text-white uppercase font-black text-left">Logout System</button>
+        </aside>
+
+        <!-- MAIN VIEWPORT -->
+        <main class="flex-1 flex flex-col overflow-hidden">
+            
+            <!-- 1. LOGIN -->
+            <div v-if="!session" class="flex-1 flex items-center justify-center bg-slate-200">
+                <div class="w-full max-w-lg bg-white p-12 rounded-[3rem] shadow-2xl">
+                    <div class="text-center mb-10">
+                        <div class="w-20 h-20 bg-blue-600 rounded-3xl flex items-center justify-center mx-auto mb-6 text-white text-4xl font-black">ICU</div>
+                        <h2 class="text-3xl font-black text-slate-800">Shree Krishna Hospital</h2>
+                        <p class="text-slate-500 font-medium italic">Clinical OS Gateway</p>
+                    </div>
+                    <div class="grid grid-cols-3 gap-4 mb-8 text-center">
+                        <button v-for="(r, id) in roles" @click="loginForm.role = id" :class="loginForm.role === id ? 'border-blue-600 bg-blue-50' : 'border-slate-100'" class="border-2 p-6 rounded-3xl transition group">
+                            <span class="text-3xl block mb-2">{{ r.icon }}</span>
+                            <span class="text-[9px] font-black uppercase text-slate-500">{{ r.label }}</span>
+                        </button>
+                    </div>
+                    <button @click="login" class="w-full py-5 bg-blue-600 text-white rounded-2xl font-black shadow-xl hover:bg-blue-700 transition">Enter Command Centre</button>
+                </div>
+            </div>
+
+            <!-- 2. CONTENT -->
+            <div v-else class="flex-1 flex flex-col overflow-hidden">
+                
+                <!-- HEADER -->
+                <header class="bg-white border-b border-slate-200 p-6 flex justify-between items-center z-10 shrink-0 shadow-sm">
+                    <div>
+                        <h1 class="text-2xl font-black text-slate-800 uppercase tracking-tight">{{ screenTitles[currentScreen] }}</h1>
+                        <p class="text-xs text-slate-400 font-medium">Unit: South Wing ICU • Role: {{ session.role }}</p>
+                    </div>
+                    <div class="flex gap-3">
+                        <div v-for="stat in quickStats" class="bg-slate-50 border border-slate-100 px-6 py-2 rounded-2xl text-center">
+                            <p class="text-[9px] font-black text-slate-400 uppercase tracking-widest">{{ stat.label }}</p>
+                            <p class="text-xl font-black text-slate-800">{{ stat.value }}</p>
+                        </div>
+                    </div>
+                </header>
+
+                <!-- DASHBOARD -->
+                <div v-if="currentScreen === 'dashboard'" class="flex-1 overflow-y-auto p-8">
+                    <div class="bg-white rounded-[2rem] shadow-xl border border-slate-200 overflow-hidden">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-[10px] font-black text-slate-400 uppercase">
+                                <tr>
+                                    <th class="p-6">Bed</th>
+                                    <th class="p-6">Patient & History</th>
+                                    <th class="p-6">RR / SpO2</th>
+                                    <th class="p-6">Temp</th>
+                                    <th class="p-6">Lead Doctor</th>
+                                    <th class="p-6 text-center">Criticality</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr v-for="p in patients" :key="p.id" @click="viewPatient(p)" class="hover:bg-blue-50 transition cursor-pointer group">
+                                    <td class="p-6 font-black text-slate-400 text-lg group-hover:text-blue-600">{{ p.bed }}</td>
+                                    <td class="p-6">
+                                        <div class="font-black text-slate-800 text-base">{{ p.name }}</div>
+                                        <div class="text-xs text-slate-400 italic">{{ p.age }}Y/{{ p.gender }} • {{ p.diagnosis }}</div>
+                                    </td>
+                                    <td class="p-6 mono">
+                                        <div class="font-bold" :class="p.vitals.rr > 25 ? 'text-red-600' : 'text-slate-700'">{{ p.vitals.rr }} RR</div>
+                                        <div class="text-[11px] font-black text-teal-600">{{ p.vitals.spo2 }}% SpO2</div>
+                                    </td>
+                                    <td class="p-6 mono font-black text-slate-700">{{ p.vitals.temp }}°C</td>
+                                    <td class="p-6">
+                                        <div class="font-bold text-slate-700">{{ p.doctor }}</div>
+                                        <div class="text-[9px] text-slate-400 uppercase font-black">Lead Consultant</div>
+                                    </td>
+                                    <td class="p-6">
+                                        <div :class="'crit-' + p.criticality.toLowerCase().replace(/ /g, '-')" class="px-3 py-1.5 rounded-full text-[9px] font-black uppercase text-center tracking-tighter">
+                                            {{ p.criticality }}
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- ALERT COMMAND CENTRE -->
+                <div v-if="currentScreen === 'alerts'" class="flex-1 overflow-y-auto p-8 space-y-4">
+                    <div class="bg-white rounded-[2rem] shadow-xl border border-slate-200 overflow-hidden">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-50 border-b border-slate-200 text-[10px] font-black text-slate-400 uppercase">
+                                <tr>
+                                    <th class="p-5">Time</th>
+                                    <th class="p-5">Patient & Bed</th>
+                                    <th class="p-5">Alert Type</th>
+                                    <th class="p-5">Value</th>
+                                    <th class="p-5">Severity</th>
+                                    <th class="p-5 text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr v-for="a in alertList" :key="a.id" class="hover:bg-slate-50 transition">
+                                    <td class="p-5 mono text-xs font-bold text-slate-500">{{ a.time }}</td>
+                                    <td class="p-5">
+                                        <div class="font-black text-slate-800">{{ a.patient }}</div>
+                                        <div class="text-[10px] font-bold text-blue-600 uppercase">Bed {{ a.bed }}</div>
+                                    </td>
+                                    <td class="p-5 text-xs font-bold uppercase text-slate-700">{{ a.type }}</td>
+                                    <td class="p-5 mono font-black text-red-600">{{ a.value }}</td>
+                                    <td class="p-5">
+                                        <span :class="a.severity === 'Critical' ? 'bg-red-100 text-red-700 border-red-200' : 'bg-orange-100 text-orange-700 border-orange-200'" class="px-2 py-1 rounded text-[10px] font-black uppercase border">{{ a.severity }}</span>
+                                    </td>
+                                    <td class="p-5 text-right flex gap-2 justify-end">
+                                        <button class="px-4 py-2 bg-slate-100 text-[10px] font-black uppercase rounded-lg hover:bg-green-100 hover:text-green-700">Acknowledge</button>
+                                        <button class="px-4 py-2 bg-blue-600 text-white text-[10px] font-black uppercase rounded-lg">Escalate</button>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- PATIENT DETAIL -->
+                <div v-if="currentScreen === 'detail'" class="flex-1 overflow-y-auto p-8 space-y-6">
+                    <button @click="currentScreen = 'dashboard'" class="text-blue-600 font-black text-sm flex items-center gap-2">← Back to Dashboard</button>
+                    
+                    <div class="grid grid-cols-12 gap-8 items-start">
+                        <!-- Left Panel -->
+                        <div class="col-span-8 flex flex-col gap-6">
+                            <!-- Header Info -->
+                            <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-200 flex justify-between items-center">
+                                <div class="flex gap-6 items-center">
+                                    <div class="w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center border-4 border-white shadow-sm overflow-hidden">
+                                        <svg class="w-12 h-12 text-slate-300" fill="currentColor" viewBox="0 0 20 20"><path d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z"></path></svg>
+                                    </div>
+                                    <div>
+                                        <h2 class="text-3xl font-black text-slate-800">{{ selectedPatient.name }} <span class="text-sm font-normal text-slate-400 ml-4 mono uppercase">MRN: {{ selectedPatient.mrn }}</span></h2>
+                                        <p class="text-slate-500 font-semibold italic">{{ selectedPatient.diagnosis }}</p>
+                                    </div>
+                                </div>
+                                <div class="flex gap-8 border-l border-slate-100 pl-8">
+                                    <div class="text-right"><p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Admission</p><p class="font-black text-slate-800">{{ selectedPatient.admDate }}</p></div>
+                                    <div class="text-right"><p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Allergies</p><p class="font-black text-red-600 uppercase">{{ selectedPatient.allergies }}</p></div>
+                                </div>
+                            </div>
+
+                            <!-- Trends / Tabs -->
+                            <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-200 h-[500px] flex flex-col">
+                                <div class="flex gap-10 border-b border-slate-100 mb-8 text-[11px] font-black uppercase tracking-widest text-slate-400">
+                                    <button v-for="tab in ['Vital Trends', 'Medications', 'Clinical Notes', 'Investigations']" @click="activeTab = tab" :class="activeTab === tab ? 'tab-active pb-4' : 'pb-4'">{{ tab }}</button>
+                                </div>
+                                
+                                <div v-if="activeTab === 'Vital Trends'" class="flex-1 flex flex-col">
+                                    <div class="flex justify-between items-center mb-4 text-[9px] font-black uppercase text-slate-400 tracking-[0.2em]">Synchronized 24H Vitals Trend (HR, BP, SpO2, RR, Temp)</div>
+                                    <div class="flex-1 h-full"><canvas id="masterVitalChart"></canvas></div>
+                                </div>
+
+                                <div v-if="activeTab === 'Medications'" class="space-y-4">
+                                    <div v-for="m in meds" class="flex justify-between items-center p-5 bg-slate-50 rounded-2xl border border-slate-200">
+                                        <div><p class="font-black text-slate-800 text-xs">{{ m.name }}</p><p class="text-[10px] text-slate-500 font-bold uppercase">{{ m.dosage }} • {{ m.freq }}</p></div>
+                                        <div :class="m.status === 'Given' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'" class="px-4 py-1 rounded text-[9px] font-black uppercase tracking-widest">{{ m.status }}</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Right Panel (AI) -->
+                        <div class="col-span-4 space-y-6">
+                            <div class="ai-panel text-white p-10 rounded-[2.5rem] shadow-2xl">
+                                <div class="flex justify-between items-center mb-8"><h3 class="text-[10px] font-black text-indigo-300 uppercase tracking-widest">AI Risk Prediction</h3><span class="bg-indigo-500/30 text-[9px] px-2 py-1 rounded text-indigo-100 font-bold uppercase">Alpha</span></div>
+                                <div class="mb-10">
+                                    <div class="flex justify-between items-end mb-3"><span class="text-3xl font-black">{{ selectedPatient.aiScore }}% Sepsis Risk</span><span class="text-[10px] text-indigo-400 font-bold uppercase">Conf: 94%</span></div>
+                                    <div class="w-full bg-indigo-900/50 h-3 rounded-full overflow-hidden"><div class="bg-red-500 h-full shadow-[0_0_15px_rgba(239,68,68,0.5)]" :style="'width:' + selectedPatient.aiScore + '%'"></div></div>
+                                </div>
+                                <div class="bg-black/20 p-6 rounded-2xl border border-white/5 space-y-4">
+                                    <p class="text-[10px] font-black text-indigo-200 uppercase tracking-widest">Primary Evidence</p>
+                                    <ul class="text-xs space-y-3 font-medium text-indigo-100"><li>• MAP dropped by 12% in 2h</li><li>• Lactate 4.2 mmol/L (Rising)</li><li>• WBC 19,000/µL</li></ul>
+                                </div>
+                                <button class="w-full mt-10 bg-white text-indigo-950 py-5 rounded-2xl font-black uppercase shadow-xl hover:bg-indigo-50 transition">Start Sepsis Bundle</button>
+                            </div>
+                            <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-200 space-y-4">
+                                <h4 class="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2">Escalation Controls</h4>
+                                <button class="w-full p-6 border border-slate-100 rounded-3xl flex items-center gap-6 hover:bg-slate-50 transition group">
+                                    <div class="w-12 h-12 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center font-black text-lg group-hover:scale-110 transition">1</div>
+                                    <div class="text-left"><p class="text-sm font-black text-slate-800">Alert Intensivist</p><p class="text-[10px] text-slate-400 font-bold uppercase">On-call: Dr. Gupta</p></div>
+                                </button>
+                                <button class="w-full p-6 border border-red-100 bg-red-50 rounded-3xl flex items-center gap-6 hover:bg-red-100 transition group">
+                                    <div class="w-12 h-12 bg-red-600 text-white rounded-full flex items-center justify-center font-black text-xl group-hover:scale-110 transition">!</div>
+                                    <div class="text-left"><p class="text-sm font-black text-red-800 uppercase">Activate Code Blue</p><p class="text-[10px] text-red-500 font-bold uppercase tracking-widest">Alerts ICU Crash Team</p></div>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- INTAKE WIZARD -->
+                <div v-if="currentScreen === 'intake'" class="flex-1 overflow-y-auto p-12 max-w-5xl mx-auto w-full">
+                    <div class="mb-12 flex justify-between px-10">
+                        <div v-for="n in 5" class="flex flex-col items-center gap-3">
+                            <div :class="intakeStep >= n ? 'bg-blue-600 text-white shadow-xl shadow-blue-100' : 'bg-slate-200 text-slate-400'" class="w-12 h-12 rounded-full flex items-center justify-center font-black transition-all">0{{ n }}</div>
+                            <span class="text-[9px] font-black text-slate-400 uppercase tracking-widest">Step {{ n }}</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-12 rounded-[3.5rem] shadow-2xl border border-slate-200 min-h-[600px] flex flex-col">
+                        <!-- Step 1: Identification -->
+                        <div v-if="intakeStep === 1" class="space-y-8 animate-in fade-in duration-500">
+                            <h2 class="text-3xl font-black text-slate-800">01. Patient Identification</h2>
+                            <div class="grid grid-cols-2 gap-8">
+                                <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Patient Name</label><input type="text" v-model="intakeData.name" class="w-full bg-slate-50 border border-slate-200 p-5 rounded-2xl focus:ring-2 focus:ring-blue-600 outline-none"></div>
+                                <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">MRN / UHID</label><input type="text" v-model="intakeData.mrn" placeholder="e.g. ICU-2026-99" class="w-full bg-slate-50 border border-slate-200 p-5 rounded-2xl"></div>
+                                <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Date of Birth</label><input type="date" v-model="intakeData.dob" class="w-full bg-slate-50 border border-slate-200 p-5 rounded-2xl"></div>
+                                <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Gender</label><select v-model="intakeData.gender" class="w-full bg-slate-50 border border-slate-200 p-5 rounded-2xl"><option>Male</option><option>Female</option><option>Other</option></select></div>
+                            </div>
+                        </div>
+
+                        <!-- Step 2: Admission -->
+                        <div v-if="intakeStep === 2" class="space-y-8 animate-in fade-in duration-500">
+                            <h2 class="text-3xl font-black text-slate-800">02. Admission Details</h2>
+                            <div class="grid grid-cols-2 gap-8">
+                                <div class="space-y-2 col-span-2"><label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Primary Diagnosis</label><textarea v-model="intakeData.diagnosis" class="w-full bg-slate-50 border border-slate-200 p-5 rounded-2xl h-32"></textarea></div>
+                                <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Referring Specialist</label><input type="text" v-model="intakeData.refDoctor" class="w-full bg-slate-50 border border-slate-200 p-5 rounded-2xl"></div>
+                                <div class="space-y-2"><label class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Assigned ICU Bed</label><select v-model="intakeData.bed" class="w-full bg-slate-50 border border-slate-200 p-5 rounded-2xl"><option>Bed ICU-08 (Available)</option><option>Bed ICU-12 (Available)</option></select></div>
+                            </div>
+                        </div>
+
+                        <!-- Step 3: Data Import -->
+                        <div v-if="intakeStep === 3" class="space-y-8 animate-in fade-in duration-500">
+                            <h2 class="text-3xl font-black text-slate-800">03. Clinical Data Import</h2>
+                            <div class="grid grid-cols-3 gap-4">
+                                <button v-for="opt in importOptions" @click="simulateImport(opt)" class="import-card border-2 border-slate-100 p-6 rounded-3xl text-left flex flex-col gap-3 group">
+                                    <span class="text-2xl">{{ opt.icon }}</span>
+                                    <div><p class="font-bold text-slate-800 text-xs">{{ opt.label }}</p><p class="text-[10px] text-slate-400 leading-tight">{{ opt.desc }}</p></div>
+                                </button>
+                            </div>
+                            <div v-if="isImporting" class="text-center py-10 space-y-4">
+                                <div class="inline-block w-8 h-8 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+                                <p class="text-xs font-black text-blue-600 uppercase tracking-widest">AI Extraction in Progress...</p>
+                            </div>
+                        </div>
+
+                        <!-- Step 4: Review -->
+                        <div v-if="intakeStep === 4" class="space-y-8 animate-in fade-in duration-500">
+                            <div class="flex justify-between items-end"><h2 class="text-3xl font-black text-slate-800">04. Review Extracted Data</h2><span class="bg-green-100 text-green-700 px-4 py-1 rounded-full text-[10px] font-black uppercase">AI Confidence: 94%</span></div>
+                            <div class="bg-slate-50 p-8 rounded-3xl border border-slate-200 space-y-6">
+                                <div><p class="text-[10px] font-black text-slate-400 uppercase mb-2">Automated Clinical Narrative</p><p class="text-sm italic text-slate-600 leading-relaxed border-l-4 border-indigo-500 pl-6">"Patient has documented history of COPD and Chronic Kidney Disease. Last creatinine 2.1 mg/dL. Known allergy to Penicillin. Currently on Noradrenaline support from ER."</p></div>
+                                <div class="grid grid-cols-3 gap-4"><div v-for="tag in ['Labs Detected', 'Vitals Extracted', 'Allergy Sync']" class="bg-white p-3 rounded-xl border border-slate-100 text-center text-[10px] font-bold uppercase text-slate-500">✓ {{ tag }}</div></div>
+                            </div>
+                        </div>
+
+                        <!-- Step 5: Final -->
+                        <div v-if="intakeStep === 5" class="flex-1 flex flex-col items-center justify-center text-center space-y-6 animate-in fade-in duration-500">
+                            <div class="w-24 h-24 bg-green-100 text-green-600 rounded-full flex items-center justify-center text-4xl shadow-xl shadow-green-50">✓</div>
+                            <h2 class="text-4xl font-black text-slate-800">Confirm Admission</h2>
+                            <p class="text-slate-500 max-w-md italic font-medium">Verify Bed ICU-08 is ready. Clicking establish will push live telemetry to the central dashboard and initiate AI Risk monitoring.</p>
+                        </div>
+
+                        <!-- Wizard Footer -->
+                        <div class="mt-auto pt-10 flex justify-between border-t border-slate-100">
+                            <button v-if="intakeStep > 1" @click="intakeStep--" class="px-8 py-3 text-slate-500 font-bold hover:text-slate-800 transition">Back to Step 0{{ intakeStep - 1 }}</button><div v-else></div>
+                            <button v-if="intakeStep < 5" @click="nextStep" :disabled="isImporting" class="bg-blue-600 text-white px-12 py-4 rounded-2xl font-black shadow-xl hover:bg-blue-700 transition disabled:opacity-50">Continue Process</button>
+                            <button v-else @click="finalizeIntake" class="bg-green-600 text-white px-12 py-4 rounded-2xl font-black shadow-xl hover:bg-green-700 transition">Establish Monitoring</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- HANDOVER -->
+                <div v-if="currentScreen === 'handover'" class="flex-1 overflow-y-auto p-12 max-w-5xl mx-auto w-full space-y-8">
+                    <div class="bg-blue-600 text-white p-10 rounded-[3rem] shadow-2xl flex justify-between items-center relative overflow-hidden">
+                        <div class="relative z-10"><h2 class="text-3xl font-black uppercase tracking-tight">Shift Handover Summary</h2><p class="text-blue-100 font-medium italic mt-2">Morning Shift → Evening Shift | South Wing Unit</p></div>
+                        <div class="bg-white/10 p-4 rounded-2xl backdrop-blur-md relative z-10 text-center border border-white/20"><p class="text-[10px] font-black uppercase tracking-widest">Unit Safety Score</p><p class="text-3xl font-black">94%</p></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-8">
+                        <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-200">
+                            <h3 class="font-black text-slate-800 text-sm uppercase tracking-widest mb-6 flex items-center gap-3">👩‍⚕️ Nurse Protocol Handover</h3>
+                            <div class="space-y-4">
+                                <div v-for="t in nurseHandover" class="flex gap-4 items-start bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                                    <p class="text-xs font-semibold text-slate-700 leading-relaxed">{{ t }}</p>
+                                </div>
+                                <!-- ADD NURSE NOTE -->
+                                <div class="mt-6 flex gap-2">
+                                    <input v-model="newNurseNote" @keyup.enter="addNurseNote" type="text" placeholder="Add nurse note..." class="flex-1 bg-slate-100 border-none p-3 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <button @click="addNurseNote" class="bg-blue-600 text-white px-4 rounded-xl font-black text-xs">+</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="bg-white p-8 rounded-[2.5rem] shadow-sm border border-slate-200">
+                            <h3 class="font-black text-slate-800 text-sm uppercase tracking-widest mb-6 flex items-center gap-3">🩺 Doctor Protocol Handover</h3>
+                            <div class="space-y-4">
+                                <div v-for="t in doctorHandover" class="flex gap-4 items-start bg-slate-50 p-4 rounded-2xl border border-slate-100">
+                                    <p class="text-xs font-semibold text-slate-700 leading-relaxed">{{ t }}</p>
+                                </div>
+                                <!-- ADD DOCTOR NOTE -->
+                                <div class="mt-6 flex gap-2">
+                                    <input v-model="newDoctorNote" @keyup.enter="addDoctorNote" type="text" placeholder="Add clinical note..." class="flex-1 bg-slate-100 border-none p-3 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 outline-none">
+                                    <button @click="addDoctorNote" class="bg-blue-600 text-white px-4 rounded-xl font-black text-xs">+</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <button class="bg-indigo-600 text-white px-10 py-5 rounded-2xl font-black uppercase shadow-xl w-full">Digitally Sign Handover</button>
+                </div>
+
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const { createApp, ref, nextTick } = Vue;
+        createApp({
+            setup() {
+                const session = ref(null);
+                const currentScreen = ref('login');
+                const intakeStep = ref(1);
+                const activeTab = ref('Vital Trends');
+                const loginForm = ref({ role: 'Nurse' });
+                const selectedPatient = ref(null);
+                const isImporting = ref(false);
+                let trendChart = null;
+
+                const roles = {
+                    Nurse: { label: 'ICU Nurse', icon: '👩‍⚕️' },
+                    Doctor: { label: 'Resident', icon: '🩺' },
+                    Intensivist: { label: 'Intensivist', icon: '🧠' }
+                };
+
+                const screenTitles = { dashboard: 'Unit Monitoring Dashboard', detail: 'Clinical Analysis Detail', intake: 'Admission Wizard', alerts: 'Alert Command Centre', handover: 'Shift Handover Portal' };
+                const quickStats = [{ label: 'Critical Alerts', value: '09' }, { label: 'Beds Available', value: '08' }];
+                
+                const patients = ref([
+                    { id: 1, mrn: 'ICU-2026-000455', bed: 'ICU-01', name: 'Rajesh Patel', diagnosis: 'Septic Shock (Pneumonia)', doctor: 'Dr. A. Gupta', admDate: '03 JUN 2026', allergies: 'Penicillin', criticality: 'Critical', aiScore: 87, vitals: { rr: 28, temp: 39.2, bp_sys: 84, hr: 132, spo2: 86 } },
+                    { id: 2, mrn: 'ICU-2026-000459', bed: 'ICU-02', name: 'Mohammed Khan', diagnosis: 'ARDS (H1N1)', doctor: 'Dr. S. Iyer', admDate: '01 JUN 2026', allergies: 'NKA', criticality: 'Serious', aiScore: 78, vitals: { rr: 24, temp: 38.5, bp_sys: 110, hr: 104, spo2: 91 } }
+                ]);
+
+                const alertList = ref([
+                    { id: 1, time: '14:26', bed: 'ICU-01', patient: 'Rajesh Patel', type: 'Hypotension Alert', value: '84/52 mmHg', severity: 'Critical' },
+                    { id: 2, time: '14:22', bed: 'ICU-02', patient: 'Mohammed Khan', type: 'Low SpO2 Alert', value: '91%', severity: 'High' },
+                    { id: 3, time: '14:18', bed: 'ICU-01', patient: 'Rajesh Patel', type: 'Tachycardia', value: '132 bpm', severity: 'High' }
+                ]);
+
+                const intakeData = ref({ name: '', mrn: '', dob: '', gender: 'Male', diagnosis: '', refDoctor: '', bed: 'Bed ICU-08 (Available)' });
+                const importOptions = [
+                    { label: 'Manual Entry', desc: 'Clinical form wizard', icon: '✍️' },
+                    { label: 'AI Textract', desc: 'Scan paper documents', icon: '🤖' },
+                    { label: 'FHIR Import', desc: 'EHR Cloud Sync', icon: '🌐' },
+                    { label: 'Voice Intake', desc: 'Rapid Dictation', icon: '🎙️' }
+                ];
+
+                const nurseHandover = ref(["Titrate Noradrenaline for Bed 01 to keep MAP > 65", "Bed 02 requires dressing change at 18:00", "Monitor urine output hourly for all Red coded patients"]);
+                const doctorHandover = ref(["Review ABG for Bed 02 at 16:00", "Check Culture results for Rajesh Patel (Bed 01)", "Attempt T-piece weaning trial for Bed 04"]);
+                const newNurseNote = ref("");
+                const newDoctorNote = ref("");
+
+                function addNurseNote() {
+                    if (newNurseNote.value.trim()) {
+                        nurseHandover.value.push(newNurseNote.value);
+                        newNurseNote.value = "";
+                    }
+                }
+
+                function addDoctorNote() {
+                    if (newDoctorNote.value.trim()) {
+                        doctorHandover.value.push(newDoctorNote.value);
+                        newDoctorNote.value = "";
+                    }
+                }
+
+                function login() { session.value = { role: loginForm.value.role, name: loginForm.value.role === 'Nurse' ? 'Staff Nurse Priya' : 'Dr. Rohan Sharma' }; currentScreen.value = 'dashboard'; }
+                function logout() { session.value = null; currentScreen.value = 'login'; }
+                function startIntake() { currentScreen.value = 'intake'; intakeStep.value = 1; }
+                function nextStep() { if(intakeStep.value === 3) simulateImport(); else intakeStep.value++; }
+                function simulateImport() { isImporting.value = true; setTimeout(() => { isImporting.value = false; intakeStep.value = 4; intakeData.value.name="Sanjay Verma (Extracted)"; }, 1500); }
+                function finalizeIntake() { patients.value.push({ id: Date.now(), mrn: intakeData.value.mrn || 'ICU-99', bed: 'ICU-08', name: intakeData.value.name || 'New Patient', diagnosis: intakeData.value.diagnosis, doctor: 'Dr. A. Gupta', admDate: '08 JUN 2026', allergies: 'NKA', criticality: 'Stable', aiScore: 12, vitals: { rr: 16, temp: 36.8, bp_sys: 120, hr: 72, spo2: 99 } }); currentScreen.value = 'dashboard'; }
+                
+                async function viewPatient(p) { selectedPatient.value = p; currentScreen.value = 'detail'; activeTab.value = 'Vital Trends'; await nextTick(); initTrends(); }
+
+                function initTrends() {
+                    const ctx = document.getElementById('masterVitalChart').getContext('2d');
+                    if (trendChart) trendChart.destroy();
+                    const labels = Array.from({length: 12}, (_, i) => `${i*2}:00`);
+                    const gen = (v, r) => labels.map(() => v + (Math.random() * r - r/2));
+                    trendChart = new Chart(ctx, {
+                        type: 'line', data: { labels, datasets: [
+                            { label: 'BP', data: gen(selectedPatient.value.vitals.bp_sys, 15), borderColor: '#3b82f6', tension: 0.4, borderWidth: 3, pointRadius: 0 },
+                            { label: 'HR', data: gen(selectedPatient.value.vitals.hr, 15), borderColor: '#ef4444', tension: 0.4, borderWidth: 3, pointRadius: 0 },
+                            { label: 'SpO2', data: gen(selectedPatient.value.vitals.spo2, 4), borderColor: '#10b981', tension: 0.4, borderWidth: 3, pointRadius: 0 },
+                            { label: 'RR', data: gen(selectedPatient.value.vitals.rr, 8), borderColor: '#f59e0b', tension: 0.4, borderWidth: 3, pointRadius: 0 },
+                            { label: 'Temp', data: gen(selectedPatient.value.vitals.temp, 1.5), borderColor: '#8b5cf6', tension: 0.4, borderWidth: 3, pointRadius: 0 }
+                        ]},
+                        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { grid: { display: false }, ticks: { font: { size: 10 } } }, y: { ticks: { font: { size: 10 } } } } }
+                    });
+                }
+
+                return { session, currentScreen, loginForm, roles, patients, alertList, quickStats, screenTitles, login, logout, viewPatient, selectedPatient, activeTab, meds: [{name: 'Noradrenaline', dosage: '0.1mcg', freq: 'Continuous', status: 'Given'}], nurseHandover, doctorHandover, newNurseNote, newDoctorNote, addNurseNote, addDoctorNote, intakeData, intakeStep, startIntake, importOptions, isImporting, nextStep, finalizeIntake, simulateImport };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
